@@ -347,6 +347,7 @@ class _CaptionScreenState extends State<CaptionScreen> {
     return Column(
       children: [
         _status(controller),
+        _quickActions(controller),
         Expanded(
           child: LayoutBuilder(
             builder: (context, constraints) => NotificationListener<ScrollNotification>(
@@ -393,6 +394,7 @@ class _CaptionScreenState extends State<CaptionScreen> {
                           Padding(
                             padding: const EdgeInsets.only(bottom: 12),
                             child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 _captionText(
                                   line.original,
@@ -428,9 +430,69 @@ class _CaptionScreenState extends State<CaptionScreen> {
 
   Widget _captionText(String text, double fontSize, Color color) => Text(
     text,
-    textAlign: TextAlign.center,
+    textAlign: TextAlign.left,
     style: TextStyle(color: color, fontSize: fontSize, height: 1.2),
   );
+
+  Widget _quickActions(CaptionController controller) {
+    final isRunning =
+        controller.status == CaptionStatus.listening ||
+        controller.status == CaptionStatus.starting ||
+        controller.status == CaptionStatus.retrying;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+        children: [
+          FilledButton.icon(
+            onPressed: () => _runAction(
+              isRunning ? controller.stop : controller.start,
+            ),
+            icon: Icon(isRunning ? Icons.pause : Icons.play_arrow, size: 18),
+            label: Text(isRunning ? '暫停' : '開始'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final text = controller.displayText.trim();
+              if (text.isEmpty) return;
+              await Clipboard.setData(ClipboardData(text: text));
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('已複製全部逐字稿')),
+                );
+              }
+            },
+            icon: const Icon(Icons.copy, size: 18),
+            label: const Text('複製'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () async {
+              final confirmed = await showDialog<bool>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: const Text('清除逐字稿'),
+                  content: const Text('確定要清除目前累積的所有文字嗎？'),
+                  actions: [
+                    TextButton(
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                      child: const Text('取消'),
+                    ),
+                    FilledButton(
+                      onPressed: () => Navigator.of(ctx).pop(true),
+                      child: const Text('清除'),
+                    ),
+                  ],
+                ),
+              );
+              if (confirmed == true) controller.clearCaptions();
+            },
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: const Text('清除'),
+          ),
+        ],
+      ),
+    );
+  }
 
   Widget _status(CaptionController controller) {
     final colors = _colors(context);
