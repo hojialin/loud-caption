@@ -126,6 +126,7 @@ class CaptionSettings {
     Map<String, String> routing = const {},
     AppThemeMode themeMode = AppThemeMode.dark,
     AppLanguage appLanguage = AppLanguage.system,
+    bool onlyChinese = false,
   }) => CaptionSettings._(
     _nearestFontSize(fontSize),
     landscape,
@@ -134,6 +135,7 @@ class CaptionSettings {
     _validatedRouting(routing),
     themeMode,
     appLanguage,
+    onlyChinese,
   );
 
   const CaptionSettings._(
@@ -144,6 +146,7 @@ class CaptionSettings {
     this._routing,
     this._themeMode,
     this._appLanguage,
+    this._onlyChinese,
   );
 
   static const List<double> fontSizePresets = [16, 20, 24, 32, 48, 64, 80];
@@ -155,6 +158,7 @@ class CaptionSettings {
   final Map<String, String> _routing;
   final AppThemeMode _themeMode;
   final AppLanguage _appLanguage;
+  final bool _onlyChinese;
 
   double get fontSize => _fontSize;
   bool get landscape => _landscape;
@@ -162,6 +166,7 @@ class CaptionSettings {
   String get translateAllTarget => _translateAllTarget;
   AppThemeMode get themeMode => _themeMode;
   AppLanguage get appLanguage => _appLanguage;
+  bool get onlyChinese => _onlyChinese;
 
   /// The configured translation target for [sourceLanguage], or
   /// [sourceLanguage] itself (no translation) if it isn't one of
@@ -187,6 +192,8 @@ class CaptionSettings {
   CaptionSettings withAppLanguage(AppLanguage language) =>
       _copy(appLanguage: language);
 
+  CaptionSettings withOnlyChinese(bool value) => _copy(onlyChinese: value);
+
   CaptionSettings _copy({
     double? fontSize,
     bool? landscape,
@@ -195,6 +202,7 @@ class CaptionSettings {
     Map<String, String>? routing,
     AppThemeMode? themeMode,
     AppLanguage? appLanguage,
+    bool? onlyChinese,
   }) => CaptionSettings(
     fontSize: fontSize ?? this.fontSize,
     landscape: landscape ?? this.landscape,
@@ -203,6 +211,7 @@ class CaptionSettings {
     routing: routing ?? _routing,
     themeMode: themeMode ?? this.themeMode,
     appLanguage: appLanguage ?? this.appLanguage,
+    onlyChinese: onlyChinese ?? this.onlyChinese,
   );
 
   @override
@@ -214,6 +223,7 @@ class CaptionSettings {
       other.translateAllTarget == translateAllTarget &&
       other.themeMode == themeMode &&
       other.appLanguage == appLanguage &&
+      other.onlyChinese == onlyChinese &&
       translationLanguages.every(
         (language) =>
             other.routingTargetFor(language) == routingTargetFor(language),
@@ -227,6 +237,7 @@ class CaptionSettings {
     translateAllTarget,
     themeMode,
     appLanguage,
+    onlyChinese,
     Object.hashAll([
       for (final language in translationLanguages) routingTargetFor(language),
     ]),
@@ -307,6 +318,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
   static const translateAllTargetKey = 'caption.translateAllTarget';
   static const themeModeKey = 'caption.themeMode';
   static const appLanguageKey = 'caption.appLanguage';
+  static const onlyChineseKey = 'caption.onlyChinese';
 
   static String routingKeyFor(String language) => 'caption.routing.$language';
 
@@ -328,6 +340,7 @@ class SharedPreferencesSettingsStore implements SettingsStore {
       appLanguage: appLanguageFromStorage(
         preferences.getString(appLanguageKey),
       ),
+      onlyChinese: preferences.getBool(onlyChineseKey) ?? false,
     );
   }
 
@@ -391,6 +404,10 @@ class SharedPreferencesSettingsStore implements SettingsStore {
         ),
         appLanguageKey,
       );
+      await _write(
+        preferences.setBool(onlyChineseKey, settings.onlyChinese),
+        onlyChineseKey,
+      );
     } catch (error) {
       final rollbackError = await snapshot.restore(preferences);
       throw SettingsPersistenceException(error, rollbackError: rollbackError);
@@ -449,6 +466,7 @@ class _SettingsSnapshot {
     required this.routing,
     required this.themeMode,
     required this.appLanguage,
+    required this.onlyChinese,
   });
 
   factory _SettingsSnapshot.capture(SettingsPreferences preferences) =>
@@ -503,6 +521,13 @@ class _SettingsSnapshot {
             SharedPreferencesSettingsStore.appLanguageKey,
           ),
         ),
+        onlyChinese: _StoredValue.capture(
+          preferences,
+          SharedPreferencesSettingsStore.onlyChineseKey,
+          () => preferences.getBool(
+            SharedPreferencesSettingsStore.onlyChineseKey,
+          ),
+        ),
       );
 
   final _StoredValue<double> fontSize;
@@ -512,6 +537,7 @@ class _SettingsSnapshot {
   final Map<String, _StoredValue<String>> routing;
   final _StoredValue<String> themeMode;
   final _StoredValue<String> appLanguage;
+  final _StoredValue<bool> onlyChinese;
 
   Future<Object?> restore(SettingsPreferences preferences) async {
     Object? firstFailure;
@@ -591,6 +617,16 @@ class _SettingsSnapshot {
         SharedPreferencesSettingsStore.appLanguageKey,
         (value) => preferences.setString(
           SharedPreferencesSettingsStore.appLanguageKey,
+          value,
+        ),
+      ),
+    );
+    await attempt(
+      () => onlyChinese.restore(
+        preferences,
+        SharedPreferencesSettingsStore.onlyChineseKey,
+        (value) => preferences.setBool(
+          SharedPreferencesSettingsStore.onlyChineseKey,
           value,
         ),
       ),
