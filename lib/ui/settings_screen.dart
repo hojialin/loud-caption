@@ -96,6 +96,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
           ),
           _appLanguagePicker(settings),
           const Divider(),
+          SwitchListTile(
+            title: const Text('僅顯示中文'),
+            subtitle: const Text('隱藏英文、日文、韓文等非中文語句（中文句內的英文術語會保留）'),
+            value: settings.onlyChinese,
+            onChanged: _changing
+                ? null
+                : (value) => _apply(
+                    () => widget.controller.setOnlyChinese(value),
+                  ),
+          ),
+          const Divider(),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
             child: Text(
