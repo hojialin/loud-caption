@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter_open_chinese_convert/flutter_open_chinese_convert.dart';
 
 import '../l10n/l10n.dart';
 import '../settings/app_settings.dart';
@@ -36,7 +37,7 @@ class CaptionController extends ChangeNotifier {
     Duration(seconds: 2),
   ];
 
-  static const int _maxCommittedLinesSafetyNet = 50;
+  static const int _maxCommittedLinesSafetyNet = 2000;
 
   final SpeechEngine _engine;
   final SettingsStore _settingsStore;
@@ -207,6 +208,27 @@ class CaptionController extends ChangeNotifier {
     await _saveAndApply(_settings.withAppLanguage(language));
   }
 
+  Future<void> setOnlyChinese(bool value) async {
+    await initialize();
+    if (_disposed) return;
+    await _saveAndApply(_settings.withOnlyChinese(value));
+  }
+
+  void clearCaptions() {
+    _committedLines.clear();
+    _partialText = '';
+    _notify();
+  }
+
+  Future<String> _toTraditional(String text) async {
+    if (text.isEmpty) return text;
+    try {
+      return await ChineseConverter.convert(text, S2TWp());
+    } catch (_) {
+      return text;
+    }
+  }
+
   Future<void> setTranslateAllTarget(String language) async {
     await initialize();
     if (_disposed) return;
@@ -330,22 +352,36 @@ class CaptionController extends ChangeNotifier {
     switch (event.kind) {
       case SpeechEventKind.partial:
         if (_partialText == event.text) return;
-        _partialText = event.text;
-        _notify();
+        final sessionId = _sessionId;
+        unawaited(
+          _toTraditional(event.text).then((converted) {
+            if (_disposed || _sessionId != sessionId) return;
+            _partialText = converted;
+            _notify();
+          }),
+        );
       case SpeechEventKind.finalText:
         _partialText = '';
-        if (event.text.isNotEmpty) {
-          final line = CaptionLine(event.text);
-          _committedLines.add(line);
-          // A safety net against unbounded memory growth over a long
-          // session, not a visibility limit — how much history is actually
-          // shown on screen is the UI's call (see CaptionScreen), based on
-          // available space and font size.
-          if (_committedLines.length > _maxCommittedLinesSafetyNet) {
-            _committedLines.removeAt(0);
-          }
-          _notify();
-          _startFinalTranslation(line, event.detectedLanguage);
+        final lang = event.detectedLanguage;
+        final blockedByChineseOnly =
+            _settings.onlyChinese &&
+            lang != null &&
+            lang != 'zh' &&
+            lang != 'yue';
+        if (event.text.isNotEmpty && !blockedByChineseOnly) {
+          final sessionId = _sessionId;
+          unawaited(
+            _toTraditional(event.text).then((converted) {
+              if (_disposed || _sessionId != sessionId) return;
+              final line = CaptionLine(converted);
+              _committedLines.add(line);
+              if (_committedLines.length > _maxCommittedLinesSafetyNet) {
+                _committedLines.removeAt(0);
+              }
+              _notify();
+              _startFinalTranslation(line, lang);
+            }),
+          );
         } else {
           _notify();
         }
