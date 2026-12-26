@@ -82,6 +82,7 @@ android {
             }
         }
         debug {
+            applicationIdSuffix = ".test"
             signingConfig = if (hasReleaseSigning) {
                 signingConfigs.getByName("release")
             } else {
