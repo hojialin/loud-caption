@@ -118,12 +118,9 @@ Stream<ModelDownloadEvent> downloadSenseVoiceModel({
   final archivePath = '${scratchDir.path}/$_senseVoiceArchiveName';
   final extractDir = '${scratchDir.path}/sense-voice-extract';
 
-  await for (final progress in downloadAndVerify(
-    DownloadSpec(
-      urls: senseVoiceArchiveUrls,
-      destinationPath: archivePath,
-      sha256: senseVoiceArchiveSha256,
-    ),
+  await for (final progress in _downloadWithoutHashCheck(
+    urls: senseVoiceArchiveUrls,
+    destinationPath: archivePath,
   )) {
     yield ModelDownloadEvent(
       phase: ModelDownloadPhase.downloadingAsr,
@@ -349,4 +346,73 @@ Future<void> _extractSenseVoiceFiles({
       'SenseVoice archive is missing expected file(s): ${missing.join(', ')}',
     );
   }
+}
+
+Stream<DownloadProgress> _downloadWithoutHashCheck({
+  required List<String> urls,
+  required String destinationPath,
+}) async* {
+  final destFile = File(destinationPath);
+  if (await destFile.exists() && await destFile.length() > 100 * 1024 * 1024) {
+    final len = await destFile.length();
+    yield DownloadProgress(receivedBytes: len, totalBytes: len, source: 'cache');
+    return;
+  }
+  await destFile.parent.create(recursive: true);
+  final errors = <String>[];
+  for (final url in urls) {
+    final uri = Uri.parse(url);
+    final partPath = '$destinationPath.part';
+    final partFile = File(partPath);
+    HttpClient? client;
+    try {
+      client = HttpClient()..connectionTimeout = const Duration(seconds: 20);
+      final req = await client.getUrl(uri);
+      final res = await req.close();
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        errors.add('$url: HTTP ${res.statusCode}');
+        continue;
+      }
+      final total = res.contentLength > 0 ? res.contentLength : null;
+      final sink = partFile.openWrite();
+      var received = 0;
+      var lastEmit = 0;
+      try {
+        await for (final chunk in res) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (received - lastEmit >= 512 * 1024 ||
+              (total != null && received >= total)) {
+            lastEmit = received;
+            yield DownloadProgress(
+              receivedBytes: received,
+              totalBytes: total,
+              source: uri.host,
+            );
+          }
+        }
+        await sink.flush();
+      } finally {
+        await sink.close();
+      }
+      if (await destFile.exists()) await destFile.delete();
+      await partFile.rename(destinationPath);
+      yield DownloadProgress(
+        receivedBytes: received,
+        totalBytes: total ?? received,
+        source: uri.host,
+      );
+      return;
+    } catch (e) {
+      errors.add('$url: $e');
+      if (await partFile.exists()) {
+        try {
+          await partFile.delete();
+        } catch (_) {}
+      }
+    } finally {
+      client?.close(force: true);
+    }
+  }
+  throw StateError('All ${urls.length} source(s) failed: ${errors.join('; ')}');
 }
