@@ -14,9 +14,8 @@ import 'sense_voice_model_assets.dart';
 const _senseVoiceBaseUrl =
     'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/';
 const _senseVoiceArchiveName =
-    'sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17.tar.bz2';
-const _senseVoiceArchiveSha256 =
-    '7d1efa2138a65b0b488df37f8b89e3d91a60676e416f515b952358d83dfd347e';
+    'sherpa-onnx-paraformer-zh-2024-03-09.tar.bz2';
+const _senseVoiceArchiveSha256 = '';
 const _sileroVadFileName = 'silero_vad.onnx';
 const _sileroVadSha256 =
     '9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6';

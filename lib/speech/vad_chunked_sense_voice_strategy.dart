@@ -527,13 +527,8 @@ sherpa_onnx.OfflineRecognizerConfig _buildOfflineRecognizerConfig({
 }) {
   return sherpa_onnx.OfflineRecognizerConfig(
     model: sherpa_onnx.OfflineModelConfig(
-      senseVoice: sherpa_onnx.OfflineSenseVoiceModelConfig(
+      paraformer: sherpa_onnx.OfflineParaformerModelConfig(
         model: senseVoiceModelPath,
-        // SenseVoiceSmall's language field is only a weak hint; experiments
-        // and upstream guidance show it does not force the output language.
-        // Keep auto detection and let the model report the detected language.
-        language: 'auto',
-        useInverseTextNormalization: false,
       ),
       tokens: senseVoiceTokensPath,
       numThreads: 2,
@@ -568,7 +563,7 @@ Future<void> _asrIsolateEntry(_AsrIsolateInit init) async {
         _AsrResult(
           result.text,
           isFinal: message.isFinal,
-          lang: _normalizeDetectedLanguage(result.lang),
+          lang: _normalizeDetectedLanguage(result.lang) ?? 'zh',
         ),
       );
     }
